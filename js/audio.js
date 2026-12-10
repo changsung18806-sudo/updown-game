@@ -4,7 +4,7 @@ const NAMES = ['hum','amb_roof','amb_house','amb_office','amb_pool','amb_space',
   'lever','reel_stop','drumroll','jackpot','ding_win','chip','cash','vend','click','blip','pickup','pickup_heavy','drop','step1','step2','step3','land','jump','whoosh','shove',
   'bonk','hurt','death','mob_vacuum','mob_drone','mob_jelly','mob_boss','slurp','creak','boss_hit','zap','charge','alert','alarm','snap','fall','crash','firework',
   'shotgun','pump','whiz','lantern','hunter_grunt','boss_yell','bite','glass','pry','splash','bubble','gasp','swim','squeak','tinkle','giggle','heal',
-  'heartbeat','water_rush','rain','amb_aero','neon','amb_city','thunder','hit','clang','siren','sting'];
+  'heartbeat','water_rush','rain','amb_aero','neon','amb_city','amb_casino','thunder','hit','clang','siren','sting'];
 export const Sfx = {
   ctx: null, master: null, buf: {}, listener: { pos: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, 1) }, vol: 0.8,
   async load(onProgress) {

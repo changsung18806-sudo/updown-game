@@ -325,7 +325,7 @@ export class Player {
     this.cam.position.set(this.pos.x, this.pos.y + this.camH, this.pos.z);
     this.cam.rotation.set(lerp(this.pitch, -10 * DEG, k), this.yaw + Math.PI, lerp(this.roll, 80 * DEG, k), 'YXZ');
     G.retro.staticAmt = clamp((this.deadT - 1.5) * 0.15, 0, 1) * 0.35;
-    G.hud.prompt(this.deadT > 3 ? '엘리베이터가 옥상에 돌아가면 다시 살아난다' : '', -1);
+    G.hud.prompt(this.deadT > 3 ? '엘리베이터가 1층에 돌아가면 다시 살아난다' : '', -1);
     G.hud.stats(0, 0, this.maxHp, 1, -1, 0, false);
     this.arms.visible = false;
   }

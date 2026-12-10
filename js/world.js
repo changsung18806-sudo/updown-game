@@ -47,7 +47,7 @@ export class Elevator {
     const lm = new THREE.MeshBasicMaterial({ map: this.led.tex, toneMapped: false });
     const li = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), lm); li.position.set(0, 2.62, 1.26); li.rotation.y = Math.PI; scene.add(li);
     const lo = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), lm); lo.position.set(0, 2.95, 1.62); scene.add(lo);
-    this.ledMeshes = [li, lo]; this.floorText = 'R'; lm.color.setScalar(1.8);
+    this.ledMeshes = [li, lo]; this.floorText = '1F'; lm.color.setScalar(1.8);
     li.scale.setScalar(1.25);
     // the baked wall notice read mirrored from inside: replace it with a canvas plate facing the cabin
     const sign = f('Sign');
@@ -82,7 +82,7 @@ export class Elevator {
       prompt: () => {
         if (G.riding) return '운행 중';
         if (G.phase === 'roof') return G.run.spun ? '[E] 출발 — ' + R.ThemeNames[G.run.theme] : '목적지가 없다 (슬롯머신 레버부터)';
-        return '[E 길게] 옥상으로 출발 (밖에 있는 물건은 두고 간다)';
+        return '[E 길게] 1층 카지노로 출발 (밖에 있는 물건은 두고 간다)';
       },
       use: () => G.game.pressButton(),
     });
@@ -139,7 +139,7 @@ export class Elevator {
 }
 
 // amber LED dot-matrix: 5x7 glyphs for R, B, digits, arrows
-const GLYPH = { R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+const GLYPH = { F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'], R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
   0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], 1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'], 2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
   3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'], 4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], 5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
   6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], 7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'], 8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],

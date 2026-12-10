@@ -15,7 +15,7 @@ export async function loadAll(onProgress) {
       if (o.isMesh) {
         o.castShadow = true; o.receiveShadow = true;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of ms) fixMat(m);
+        for (const m of ms) fixMat(m, SMOOTH.has(n));
       }
     });
     A.models[n] = root; onProgress && onProgress(++done / total); res();
@@ -41,9 +41,11 @@ function toGLB(j) {
   return out.buffer;
 }
 
-function fixMat(m) {
+const SMOOTH = new Set(['Crew', 'CrewArms', 'Manager', 'Mob_boss', 'Mob_drone', 'Mob_jelly', 'Mob_hunter', 'Mob_fish', 'Mob_vacuum']);
+function fixMat(m, smooth) {
   for (const k of ['map', 'emissiveMap']) if (m[k]) { m[k].magFilter = THREE.NearestFilter; m[k].minFilter = THREE.NearestFilter; m[k].generateMipmaps = false; m[k].needsUpdate = true; }
-  m.flatShading = true;
+  m.flatShading = !smooth;
+  if (smooth && m.map) m.roughness = Math.max(0.55, m.roughness);
   if (m.transparent || m.opacity < 1) { m.transparent = true; m.depthWrite = false; }
   // keep emissive punchy for the bloom-less look but not blown out
   if (m.emissiveIntensity > 1) m.emissiveIntensity = Math.min(m.emissiveIntensity, 6);

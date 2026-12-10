@@ -9,7 +9,7 @@ import { Elevator, SlotMachine, Manager, Vending, removeInteractsUnder } from '.
 import { Level, Item } from './level.js';
 import { Player, mouse, hit } from './player.js';
 import { BoxWorld } from './boxworld.js';
-import { buildCity } from './city.js';
+import { buildCasino } from './casino.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FOG = { house: [0x0d0a08, 0.05], office: [0x0a0c10, 0.042], pool: [0x07161a, 0.05], space: [0x05060c, 0.038], aero: [0x7cc4f0, 0.0045] };
@@ -44,7 +44,7 @@ export class Game {
     G.phase = 'menu'; G.cinematic = false; G.riding = false; G.paused = false;
     this.clearWorld(); this.buildRoof();
     G.run = R.newRun();
-    const E = G.elevator; E.setDoors(false); E.doorOpen = 0; E.needleFloor = 0; E.needleShown = 0; E.screen = '대기 중'; E.streakOn = false; E.shake = 0; E.floorText = 'R';
+    const E = G.elevator; E.setDoors(false); E.doorOpen = 0; E.needleFloor = 0; E.needleShown = 0; E.screen = '대기 중'; E.streakOn = false; E.shake = 0; E.floorText = '1F';
     G.player.arms.visible = false; G.player.flash.intensity = 0;
     G.camera.position.set(-0.95, 1.55, -1.0); G.camera.rotation.set(-4 * DEG, 20 * DEG + Math.PI, 0, 'YXZ');
     G.camera.fov = 70; G.camera.updateProjectionMatrix();
@@ -93,36 +93,30 @@ export class Game {
   buildRoof() {
     this.destroyRoof();
     const root = new THREE.Group(); G.scene.add(root); this.roof = root;
-    const roofM = spawn('Roof', root);
-    // the old skyline is replaced by the procedural neon city
-    roofM.traverse(o => { if (/^(Bld|BWin|Sky|Moon|Star)/.test(o.name)) o.visible = false; });
+    this.casino = buildCasino(root);
     G.slot = new SlotMachine(root, V(0, 0, 7.5), Math.PI);
     G.manager = new Manager(root, V(1.35, 0, 8.15), -185 * DEG);
     G.vending = new Vending(root, V(6.3, 0, 5.3), -135 * DEG);
-    const moon = new THREE.DirectionalLight(0x9a7cff, 0.45);
-    moon.position.set(-14, 22, 18); moon.target.position.set(0, 0, 4); moon.castShadow = true;
-    moon.shadow.mapSize.set(G.touch ? 512 : 1024, G.touch ? 512 : 1024); Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); moon.shadow.bias = -0.001;
-    root.add(moon); root.add(moon.target);
+    const key = new THREE.DirectionalLight(0xffd8a8, 0.35);
+    key.position.set(-6, 14, 4); key.target.position.set(0, 0, 8); key.castShadow = true;
+    key.shadow.mapSize.set(G.touch ? 512 : 1024, G.touch ? 512 : 1024); Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 }); key.shadow.bias = -0.001;
+    root.add(key); root.add(key.target);
     const pl = (c, x, y, z, i, d) => { const l = new THREE.PointLight(c, i, d, 1.4); l.position.set(x, y, z); root.add(l); return l; };
-    this.roofLamp = pl(0xffd18c, 0, 2.75, 6.2, 12, 11);
-    pl(0xff2fa0, -7, 3.5, 3, 18, 16);
-    pl(0x20e0ff, 7, 3.5, 10, 16, 16);
-    this.city = buildCity(root);
-    G.scene.fog = new THREE.FogExp2(0x1a0a26, 0.02); G.scene.background = new THREE.Color(0x0c0614);
-    this.baseFog = [0x1a0a26, 0.02];
-    this.ambient.color.set(0x1a1428); this.ambient.intensity = 1; this.hemi.color.set(0x6040a0); this.hemi.groundColor.set(0x100818); this.hemi.intensity = 0.55;
+    this.roofLamp = pl(0xffd18c, 0, 2.75, 6.2, 10, 10);
+    G.scene.fog = new THREE.FogExp2(0x1c1008, 0.022); G.scene.background = new THREE.Color(0x0c0704);
+    this.baseFog = [0x1c1008, 0.022];
+    this.ambient.color.set(0x3a2818); this.ambient.intensity = 1; this.hemi.color.set(0xffc890); this.hemi.groundColor.set(0x301008); this.hemi.intensity = 0.5;
     root.updateMatrixWorld(true);
-    const roofBoxes = boxesOf(roofM, m => { if (!m.visible) return true; const b = new THREE.Box3().setFromObject(m); const c = b.getCenter(V(0, 0, 0)); return Math.hypot(c.x, c.z) > 30 || b.min.y > 3.2; });
-    this.worldBoxes = roofBoxes.concat(G.slot.boxes, G.manager.boxes, G.vending.boxes, this.city.boxes);
+    this.worldBoxes = this.casino.boxes.concat(G.slot.boxes, G.manager.boxes, G.vending.boxes);
     this.setBoxes();
-    this.amb = Sfx.loop('amb_city', 0.45); this.rain = Sfx.loop('rain', 0.35);
+    this.amb = Sfx.loop('amb_casino', 0.5);
   }
   setBoxes() { G.world = new BoxWorld().addAll(G.elevator.boxes.concat(this.worldBoxes || [])); G.boxes = G.world.all; }
   destroyRoof() {
     if (this.amb) { this.amb.stop(); this.amb = null; }
     if (this.rain) { this.rain.stop(); this.rain = null; }
     if (G.slot && G.slot.spinLoop) G.slot.spinLoop.stop();
-    if (this.city) { this.city.dispose(); this.city = null; }
+    if (this.casino) { this.casino.dispose(); this.casino = null; }
     if (this.roof) { removeInteractsUnder(this.roof); G.scene.remove(this.roof); this.roof = null; }
     G.slot = null; G.manager = null; G.vending = null;
   }
@@ -170,7 +164,7 @@ export class Game {
       E.update(dt, t);
       if (G.slot) G.slot.update(dt, t);
       if (G.vending) G.vending.update(dt, t);
-      if (this.city) this.city.update(dt, t);
+      if (this.casino) this.casino.update(dt, t);
       if (G.manager) G.manager.update(dt, t, G.phase === 'menu' ? G.camera.position.clone().add(V(0, -1.5, 0)) : G.player.pos);
       if (G.level) {
         G.level.update(dt, t);
@@ -204,7 +198,7 @@ export class Game {
   }
   updateHud() {
     const r = G.run, E = G.elevator; if (!r) return;
-    const where = G.phase === 'roof' ? '옥상 카지노' : (G.level ? 'B' + (r.floorNum + 1) + ' ' + R.ThemeNames[G.level.theme] : '');
+    const where = G.phase === 'roof' ? '1층 카지노' : (G.level ? 'B' + (r.floorNum + 1) + ' ' + R.ThemeNames[G.level.theme] : '');
     G.hud.info(where + '\n소지금 $' + r.money + '\n할당량 $' + r.cycleEarned + ' / $' + r.quota + '  (' + (R.FloorsPerQuota - r.floorInCycle) + '층 남음)');
     if (G.phase === 'floor' && !G.riding) {
       const s = Math.ceil(this.floorTime);
@@ -218,7 +212,7 @@ export class Game {
     else if (G.phase === 'floor') scr = '남은 시간\n' + Math.floor(Math.ceil(this.floorTime) / 60) + ':' + String(Math.ceil(this.floorTime) % 60).padStart(2, '0') + '\n버튼 길게: 귀환';
     else scr = E.screen.split('\n\n')[0];
     if (G.phase !== 'menu') E.screen = scr + '\n\n할당 ' + r.cycleEarned + '/' + r.quota;
-    E.floorText = G.riding ? this.rideLabel : (G.phase === 'floor' ? 'B' + (r.floorNum + 1) : 'R');
+    E.floorText = G.riding ? this.rideLabel : (G.phase === 'floor' ? 'B' + (r.floorNum + 1) : '1F');
     if (G.slot) {
       G.slot.showChips(r.bets, R.BetChip(r.quotaIdx));
       G.slot.tickerText = G.slot.spinning ? '♪ ♪ ♪ 돌아간다 ♪ ♪ ♪' : (r.spun ? R.ThemeShort[r.theme] + ' · 몹 ' + R.RateName(r.rate) + ' · 돈 x' + r.mult : '칩 $' + R.BetChip(r.quotaIdx) + ' · 맞히면 x' + R.BetPayout + ' · 레버를 당겨라');
@@ -377,7 +371,7 @@ export class Game {
       const k = t / travel, s = k * k * (3 - 2 * k);
       const cur = lerp(fromF, toF, s);
       E.needleFloor = cur;
-      this.rideLabel = Math.round(cur) === 0 ? 'R' : 'B' + Math.round(cur);
+      this.rideLabel = Math.round(cur) === 0 ? '1F' : 'B' + Math.round(cur);
       E.shake = Math.max(E.shake, 0.18 + 0.08 * Math.sin(t * 9));
       if (t >= nextRattle) { nextRattle += 1.1; Sfx.play('rattle', 0.5, rand(0.9, 1.1)); E.shake = 0.5; }
       if (Math.random() < dt * 0.8) E.flicker = 0.25;
