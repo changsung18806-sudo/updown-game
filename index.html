@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>UP&amp;DOWN 승강기 정비반</title>
+<meta name="claude:search" content="1인칭 협동 공포 코미디 게임의 브라우저판. 낡은 화물 엘리베이터를 타고 층을 내려가 물건을 챙기고, 옥상 카지노 슬롯머신으로 다음 층을 정한다. 저해상도 픽셀, 디더, 안개가 낀 레트로 3D 그래픽.">
+<style>
+/* VOICE: grimy night-shift workplace horror-comedy
+   IDEA: a retro CRT game cabinet; everything diegetic, HUD like stencilled tape labels
+   PICTURE: the game canvas itself fills the screen
+   COLOUR and TYPE: near-black, hazard amber #e8b020, CRT green #6cff8a, warning red #ff4a30; Galmuri pixel font
+   LAYOUT: full-bleed canvas, HUD in corners, menu as a small panel over the lift view */
+@font-face{font-family:Galmuri;src:url(fonts/Galmuri11-Bold.woff2) format("woff2");font-display:block}
+:root{color-scheme:dark;--amber:#e8b020;--green:#6cff8a;--red:#ff4a30;--ink:#e8e2d0}
+*{box-sizing:border-box;min-width:0}
+html,body{touch-action:none;overscroll-behavior:none;margin:0;height:100%;background:#000;overflow:hidden;font-family:Galmuri,monospace;color:var(--ink);-webkit-font-smoothing:none;font-smooth:never;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.sh{text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+#cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;box-shadow:0 0 0 1px #000;opacity:.8}
+#prompt{position:absolute;left:0;right:0;top:calc(50% + 28px);text-align:center;font-size:15px}
+#holdbar{position:absolute;left:50%;top:calc(50% + 52px);width:120px;height:6px;margin-left:-60px;border:1px solid #000;background:#0008;display:none}
+#holdbar i{display:block;height:100%;width:0;background:var(--amber)}
+#info{position:absolute;left:16px;top:14px;font-size:14px;line-height:1.5;white-space:pre}
+#timer{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:26px}
+#timer.low{color:var(--red);animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+#stats{position:absolute;left:16px;bottom:16px;width:180px}
+.bar{height:8px;border:1px solid #000;background:#0009;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--ink)}
+#hp i{background:var(--red)}
+#slots{position:absolute;right:16px;bottom:16px;display:flex;gap:4px}
+#slots div{width:46px;height:46px;border:2px solid #000;background:#0008;font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;color:#ccc;outline:1px solid #5558}
+#slots div.on{outline:2px solid var(--amber);color:#fff}
+#carry{position:absolute;right:16px;bottom:72px;font-size:13px;text-align:right}
+#toasts{position:absolute;right:16px;top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:14px}
+#toasts div{background:#000a;padding:3px 8px;border-left:3px solid var(--amber)}
+#title{position:absolute;left:0;right:0;top:24%;text-align:center;opacity:0;transition:opacity .4s}
+#title b{display:block;font-size:44px;color:var(--amber);letter-spacing:2px}
+#title span{display:block;font-size:17px;margin-top:8px}
+#say{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);max-width:min(760px,90vw);text-align:center;font-size:17px;line-height:1.5;color:#fff;background:#000b;padding:6px 14px;display:none}
+#say em{color:var(--green);font-style:normal}
+#center{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:40px;white-space:pre-line;line-height:1.35}
+#center.small{font-size:18px}
+.panel{position:fixed;pointer-events:auto;background:#0b0d0ce8;border:2px solid #2b2f2b;outline:2px solid #000;padding:22px 26px;color:var(--ink)}
+#menu{left:max(4vw,16px);top:50%;transform:translateY(-50%);width:min(380px,92vw)}
+#menu h1{margin:0 0 2px;font-size:30px;color:var(--amber);line-height:1.1;font-weight:normal}
+#menu .sub{font-size:13px;color:#9a9;margin-bottom:18px}
+button{font:inherit;font-size:17px;display:block;width:100%;text-align:left;background:#151915;color:var(--ink);border:2px solid #000;outline:1px solid #3a403a;padding:11px 14px;margin:8px 0;cursor:pointer;min-height:44px}
+button:hover,button:focus-visible{background:var(--amber);color:#000;outline-color:var(--amber)}
+.help{font-size:12.5px;line-height:1.7;color:#aab;margin-top:14px;white-space:pre-line}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#000;font-size:16px;color:#9a9;z-index:9}
+#load .b{width:220px;height:8px;border:1px solid #444}#load .b i{display:block;height:100%;width:0;background:var(--amber)}
+#pause{left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);display:none}
+#pause label{display:block;font-size:14px;margin:10px 0 4px}
+input[type=range]{width:100%;accent-color:var(--amber)}
+#lockhint{position:absolute;left:0;right:0;top:62%;text-align:center;font-size:15px;color:var(--amber);display:none}
+#dmg{position:absolute;inset:0;box-shadow:inset 0 0 120px #f003;opacity:0}
+.panel{z-index:10}
+#touch{position:fixed;inset:0;z-index:5;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stickBase{position:fixed;width:112px;height:112px;border-radius:50%;border:2px solid #fff5;background:#0004;display:none;pointer-events:none}
+#stickBase.on{display:block}
+#stickKnob{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#e8b020cc;border:2px solid #000}
+#stickHint{position:fixed;left:6vw;bottom:9vh;font-size:12px;color:#fff8;pointer-events:none}
+.tb{position:fixed;width:60px;height:60px;border-radius:50%;border:2px solid #000;outline:2px solid #fff4;background:#151915cc;color:var(--ink);font:13px Galmuri,monospace;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;touch-action:none}
+.tb.down{background:var(--amber);color:#000}
+.tb.lit{outline-color:var(--amber);color:var(--amber)}
+.tb.big{width:78px;height:78px;font-size:16px}
+.tb.sm{width:44px;height:44px;border-radius:8px;font-size:11px}
+#tE{right:18px;bottom:104px}#tJump{right:18px;bottom:18px}#tShove{right:104px;bottom:24px}#tSprint{right:112px;bottom:104px}
+#tTop{position:fixed;top:10px;right:10px;display:flex;gap:8px}#tTop .tb{position:static}
+body.touch #toasts{top:64px}
+body.touch #stats{top:84px;bottom:auto;width:130px}
+body.touch #slots{right:auto;left:50%;transform:translateX(-50%);bottom:10px}
+body.touch #slots div{width:38px;height:38px;font-size:10px}
+body.touch #carry{right:auto;left:50%;transform:translateX(-50%);bottom:54px}
+body.touch #info{font-size:12px}
+body.touch #say{bottom:64px;font-size:14px;max-width:min(560px,60vw)}
+body.touch #prompt{font-size:14px}
+body.touch #cross{width:6px;height:6px;margin:-3px 0 0 -3px}
+body.touch .kbd{display:none}
+body:not(.touch) .tch{display:none}
+#menu{max-height:94vh;overflow:auto}
+@media (max-height:480px){#menu{padding:14px 18px}#menu h1{font-size:22px}button{padding:8px 12px;margin:6px 0;font-size:15px}.help{font-size:11.5px;margin-top:8px}#title b{font-size:30px}#title span{font-size:14px}#center{font-size:28px}}
+#rotate{position:fixed;inset:0;z-index:20;background:#000e;display:none;align-items:center;justify-content:center;text-align:center;font-size:18px;color:var(--amber);padding:24px;line-height:1.6}
+@media (orientation:portrait){body.touch #rotate{display:flex}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="load"><div>UP&amp;DOWN 불러오는 중...</div><div class="b"><i id="loadbar"></i></div><div id="loadtxt" style="font-size:12px"></div></div>
+<canvas id="c"></canvas>
+<div id="hud" class="hide">
+  <div id="dmg"></div>
+  <div id="cross"></div>
+  <div id="prompt" class="sh"></div>
+  <div id="holdbar"><i></i></div>
+  <div id="info" class="sh"></div>
+  <div id="timer" class="sh"></div>
+  <div id="stats"><div class="bar" id="hp"><i></i></div><div class="bar" id="st"><i></i></div></div>
+  <div id="carry" class="sh"></div>
+  <div id="slots"></div>
+  <div id="toasts" class="sh"></div>
+  <div id="title" class="sh"><b></b><span></span></div>
+  <div id="say"></div>
+  <div id="lockhint" class="sh">클릭해서 계속</div>
+</div>
+<div id="center" class="sh"></div>
+<div id="menu" class="panel hide">
+  <h1>UP&amp;DOWN<br>승강기 정비반</h1>
+  <div class="sub">브라우저판 · 혼자 하기</div>
+  <button id="bSolo">출근하기</button>
+  <button id="bHelp">조작법</button>
+  <div class="help kbd" id="helptxt">층을 내려가 물건을 엘리베이터에 싣고 옥상으로 돌아와 판다.
+옥상 슬롯머신 레버로 다음 층을 정한다. 3층마다 할당량 정산.
+
+WASD 이동 · 마우스 시점 · Shift 달리기
+E 줍기/누르기 (길게 누르는 것도 있음)
+1~6, 휠 가방 칸 · G 내려놓기
+좌클릭 밀치기 · F 손전등 · Space 점프 · Ctrl 웅크리기
+Esc 일시정지</div>
+  <div class="help tch">층을 내려가 물건을 엘리베이터에 싣고 옥상으로 돌아와 판다.
+옥상 슬롯머신 레버로 다음 층을 정한다. 3층마다 할당량 정산.
+
+왼쪽 화면 드래그: 이동 (끝까지 위로 밀면 달리기)
+오른쪽 화면 드래그: 시점
+E: 줍기/누르기 (버튼은 누르고 있기)
+가방: 다음 칸 · 버리기: 손에 든 것 내려놓기</div>
+</div>
+<div id="touch" class="hide">
+  <div id="stickBase"><div id="stickKnob"></div></div>
+  <div id="stickHint">← 여기를 드래그해서 이동</div>
+  <div class="tb big" id="tE" data-k="KeyE">E<br>줍기</div>
+  <div class="tb" id="tJump" data-k="Space">점프</div>
+  <div class="tb" id="tShove" data-k="Shove">밀치기</div>
+  <div class="tb" id="tSprint" data-k="Sprint">달리기</div>
+  <div id="tTop"><div class="tb sm" data-k="KeyF">손전등</div><div class="tb sm" data-k="KeyG">버리기</div><div class="tb sm" data-k="Next">가방</div><div class="tb sm" data-k="ControlLeft">숙이기</div><div class="tb sm" data-k="Escape">II</div></div>
+</div>
+<div id="rotate">휴대폰을 가로로 돌려 주세요</div>
+<div id="pause" class="panel">
+  <div style="font-size:22px;color:var(--amber)">일시정지</div>
+  <label for="sens">마우스 감도</label><input id="sens" type="range" min="0.3" max="3" step="0.1" value="1.2">
+  <label for="vol">소리</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8">
+  <button id="bResume">계속</button>
+  <button id="bQuit">메뉴로</button>
+</div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
