@@ -30,7 +30,8 @@ addEventListener('resize', resize); resize();
 // ---- small particle fx (dust, fireworks) as chunky points
 G.fx = {
   list: [],
-  burst(pos, color, n, speed, life, size, grav, spread) {
+  burst(pos, color, n, speed, life, size, grav = 0, spread = 0.2) {
+    if (size >= 1) size *= 0.02;
     const geo = new THREE.BufferGeometry(); const p = new Float32Array(n * 3); const v = [];
     for (let i = 0; i < n; i++) {
       const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
@@ -42,6 +43,15 @@ G.fx = {
     const pts = new THREE.Points(geo, m); pts.frustumCulled = false; G.scene.add(pts);
     this.list.push({ pts, v, life, t: 0, grav });
   },
+  // shotgun pellet tracers: segments pairs [a0,b0,a1,b1,...], fade fast
+  tracers(pts, color) {
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1, toneMapped: false });
+    const ln = new THREE.LineSegments(geo, m); ln.frustumCulled = false; G.scene.add(ln);
+    this.lines.push({ ln, t: 0, life: 0.18 });
+    for (let i = 1; i < pts.length; i += 2) this.burst(pts[i], 0xffc070, 4, 2.5, 0.3, 0.05, 6, 0.05);
+  },
+  lines: [],
   dust(pos) { this.burst(pos, 0x9a9484, 50, 0.6, 2.5, 0.06, -0.02, 1.2); },
   firework(pos) {
     const c = new THREE.Color().setHSL(Math.random(), 0.8, 0.6);
@@ -49,6 +59,7 @@ G.fx = {
     const l = new THREE.PointLight(c, 400, 60, 1.2); l.position.copy(pos); G.scene.add(l); setTimeout(() => G.scene.remove(l), 400);
   },
   update(dt) {
+    this.lines = this.lines.filter(l => { l.t += dt; l.ln.material.opacity = Math.max(0, 1 - l.t / l.life); if (l.t >= l.life) { G.scene.remove(l.ln); l.ln.geometry.dispose(); l.ln.material.dispose(); return false; } return true; });
     this.list = this.list.filter(f => {
       f.t += dt; const a = f.pts.geometry.attributes.position;
       for (let i = 0; i < f.v.length; i++) { f.v[i].y -= f.grav * dt; f.v[i].multiplyScalar(1 - dt * 0.8); a.array[i * 3] += f.v[i].x * dt; a.array[i * 3 + 1] += f.v[i].y * dt; a.array[i * 3 + 2] += f.v[i].z * dt; }

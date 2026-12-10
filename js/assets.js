@@ -1,8 +1,8 @@
 // Model loading + small scene helpers
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
-const MODELS = ['Crew', 'CrewArms', 'Elevator', 'Kit_house', 'Kit_office', 'Kit_pool', 'Kit_space', 'Manager', 'Mob_boss', 'Mob_drone', 'Mob_jelly',
-  'Mob_mannequin', 'Mob_vacuum', 'Roof', 'SlotMachine', 'Vending'];
+const MODELS = ['Crew', 'CrewArms', 'Elevator', 'Kit_house', 'Kit_office', 'Kit_pool', 'Kit_space', 'Kit_aero', 'Ext_house', 'Ext_office', 'Ext_pool', 'Ext_space', 'Common',
+  'Manager', 'Mob_boss', 'Mob_drone', 'Mob_jelly', 'Mob_hunter', 'Mob_fish', 'Mob_vacuum', 'Roof', 'SlotMachine', 'Vending'];
 export const A = { models: {}, tex: {} };
 
 export async function loadAll(onProgress) {

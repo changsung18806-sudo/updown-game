@@ -2,13 +2,16 @@
 import * as THREE from 'three';
 const NAMES = ['hum','amb_roof','amb_house','amb_office','amb_pool','amb_space','reel_spin','door_open','door_close','clunk','button','buzz','ding','lurch','rattle','brake',
   'lever','reel_stop','drumroll','jackpot','ding_win','chip','cash','vend','click','blip','pickup','pickup_heavy','drop','step1','step2','step3','land','jump','whoosh','shove',
-  'bonk','hurt','death','mob_vacuum','mob_drone','mob_jelly','mob_boss','slurp','creak','boss_hit','zap','charge','alert','alarm','snap','fall','crash','firework'];
+  'bonk','hurt','death','mob_vacuum','mob_drone','mob_jelly','mob_boss','slurp','creak','boss_hit','zap','charge','alert','alarm','snap','fall','crash','firework',
+  'shotgun','pump','whiz','lantern','hunter_grunt','boss_yell','bite','glass','pry','splash','bubble','gasp','swim','squeak','tinkle','giggle','heal',
+  'heartbeat','water_rush','rain','amb_aero','neon','amb_city','thunder','hit','clang','siren','sting'];
 export const Sfx = {
   ctx: null, master: null, buf: {}, listener: { pos: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, 1) }, vol: 0.8,
   async load(onProgress) {
     const AC = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AC();
-    this.master = this.ctx.createGain(); this.master.gain.value = this.vol; this.master.connect(this.ctx.destination);
+    this.master = this.ctx.createGain(); this.master.gain.value = this.vol;
+    this.lp = this.ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.master.connect(this.lp); this.lp.connect(this.ctx.destination);
     let done = 0;
     await Promise.all(NAMES.map(async n => {
       try {
@@ -20,6 +23,7 @@ export const Sfx = {
     }));
   },
   resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); },
+  setUnder(on) { if (this.lp) this.lp.frequency.setTargetAtTime(on ? 600 : 20000, this.ctx.currentTime, 0.08); },
   setVol(v) { this.vol = v; if (this.master) this.master.gain.value = v; },
   _src(name, vol, pitch, loop) {
     const b = this.buf[name]; if (!b || !this.ctx) return null;

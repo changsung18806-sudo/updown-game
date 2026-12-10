@@ -3,18 +3,24 @@ const $ = id => document.getElementById(id);
 export class Hud {
   constructor() {
     this.el = { prompt: $('prompt'), hold: $('holdbar'), holdI: document.querySelector('#holdbar i'), info: $('info'), timer: $('timer'), hp: document.querySelector('#hp i'),
-      st: document.querySelector('#st i'), slots: $('slots'), carry: $('carry'), toasts: $('toasts'), title: $('title'), say: $('say'), center: $('center'), lock: $('lockhint') };
+      st: document.querySelector('#st i'), o2: document.querySelector('#o2 i'), o2w: $('o2'), bat: $('bat'), noise: $('noise'), sub: $('psub'), slots: $('slots'), carry: $('carry'), toasts: $('toasts'), title: $('title'), say: $('say'), center: $('center'), lock: $('lockhint') };
     this.sayT = 0; this.titleT = 0; this.centerT = 0; this.sayFull = ''; this.sayShown = 0; this.lastSlots = '';
   }
   show(on) { $('hud').classList.toggle('hide', !on); }
-  prompt(t, hold) {
+  prompt(t, hold, sub) {
     if (this._p !== t) { this.el.prompt.textContent = t || ''; this._p = t; }
+    sub = t ? (sub || '') : ''; if (this._s !== sub) { this.el.sub.textContent = sub; this._s = sub; }
     const h = hold >= 0 && t; this.el.hold.style.display = h ? 'block' : 'none';
     if (h) this.el.holdI.style.width = Math.round(Math.min(1, hold) * 100) + '%';
   }
   info(t) { if (this._i !== t) { this.el.info.textContent = t; this._i = t; } }
   timer(t, low) { if (this._t !== t) { this.el.timer.textContent = t; this._t = t; } this.el.timer.classList.toggle('low', !!low); }
-  stats(st, hp, max) { this.el.st.style.width = Math.round(st * 100) + '%'; this.el.hp.style.width = Math.round(Math.max(0, hp) / max * 100) + '%'; }
+  stats(st, hp, max, o2 = 1, bat = -1, noise = 0, showO2 = false) {
+    this.el.st.style.width = Math.round(st * 100) + '%'; this.el.hp.style.width = Math.round(Math.max(0, hp) / max * 100) + '%';
+    this.el.o2w.style.display = showO2 ? 'block' : 'none'; this.el.o2.style.width = Math.round(o2 * 100) + '%'; this.el.o2w.classList.toggle('low', o2 < 0.3);
+    const bt = bat < 0 ? '손전등 없음' : '손전등 ' + Math.round(bat) + '%'; if (this._b !== bt) { this.el.bat.textContent = bt; this._b = bt; this.el.bat.classList.toggle('low', bat >= 0 && bat < 20); }
+    const n = Math.min(1, noise / 14); const ns = (8 + n * 46).toFixed(0); if (this._n !== ns) { this._n = ns; this.el.noise.style.width = this.el.noise.style.height = ns + 'px'; this.el.noise.style.margin = (-ns / 2) + 'px 0 0 ' + (-ns / 2) + 'px'; this.el.noise.style.opacity = n < 0.05 ? 0 : 0.25 + n * 0.6; this.el.noise.style.borderColor = n > 0.7 ? '#ff4a30' : n > 0.35 ? '#e8b020' : '#fff'; }
+  }
   slots(n, sel, labels, carry) {
     const key = n + '|' + sel + '|' + labels.join(',');
     if (key !== this.lastSlots) {

@@ -1,7 +1,7 @@
 // Elevator, roof casino (slot machine, manager, vending) - ports of Elevator.cs, SlotMachine.cs, ManagerNpc.cs, Vending.cs
 import * as THREE from 'three';
 import { G } from './ctx.js';
-import { spawn, find, instanced, setEmission, textScreen, boxesOf, rand, clamp, moveTo, lerp, DEG, A } from './assets.js';
+import { spawn, spawnPart, find, instanced, setEmission, textScreen, boxesOf, rand, clamp, moveTo, lerp, DEG, A } from './assets.js';
 import { Sfx } from './audio.js';
 import * as R from './rules.js';
 
@@ -37,11 +37,38 @@ export class Elevator {
     this.streak = new THREE.PointLight(0xffbf73, 0, 4.5, 1.5); this.streak.position.set(0, 1.4, 2.1); scene.add(this.streak);
     // CRT text on the button panel (panel on +X wall, faces -X into the cabin)
     const sa = f('ScreenAnchor');
-    this.crt = textScreen(150, 90, { size: 11, scan: true });
+    this.crt = textScreen(200, 120, { size: 12, scan: true });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.18), new THREE.MeshBasicMaterial({ map: this.crt.tex, toneMapped: false }));
     pl.position.copy(wpos(sa)).add(V(-0.012, 0, 0)); pl.rotation.y = -Math.PI / 2; scene.add(pl); this.crtMesh = pl;
     pl.material.color.setScalar(1.6);
     this.spawns = [0, 1, 2, 3].map(i => wpos(f('Spawn' + i)));
+    // LED dot-matrix floor display above the doors (inside, facing the cabin) and outside
+    this.led = ledPanel();
+    const lm = new THREE.MeshBasicMaterial({ map: this.led.tex, toneMapped: false });
+    const li = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), lm); li.position.set(0, 2.62, 1.26); li.rotation.y = Math.PI; scene.add(li);
+    const lo = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), lm); lo.position.set(0, 2.95, 1.62); scene.add(lo);
+    this.ledMeshes = [li, lo]; this.floorText = 'R'; lm.color.setScalar(1.8);
+    li.scale.setScalar(1.25);
+    // the baked wall notice read mirrored from inside: replace it with a canvas plate facing the cabin
+    const sign = f('Sign');
+    if (sign) {
+      sign.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(sign), c = bb.getCenter(V(0, 0, 0)), sz = bb.getSize(V(0, 0, 0));
+      sign.visible = false;
+      const cv = document.createElement('canvas'); cv.width = 160; cv.height = 64; const g = cv.getContext('2d');
+      g.fillStyle = '#e8e2cc'; g.fillRect(0, 0, 160, 64); g.strokeStyle = '#222'; g.lineWidth = 2; g.strokeRect(2, 2, 156, 60);
+      g.fillStyle = '#c02818'; g.fillRect(2, 2, 156, 18);
+      g.font = '12px Galmuri'; g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillStyle = '#fff'; g.fillText('화물 승강기 · 정원 4명', 80, 5);
+      g.fillStyle = '#1a1a1a'; g.fillText('운행 중 문에 기대지 마시오', 80, 26); g.fillText('UP&DOWN 승강기 정비반', 80, 43);
+      const tx = new THREE.CanvasTexture(cv); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; tx.colorSpace = THREE.SRGBColorSpace;
+      const wide = Math.max(sz.x, sz.z), alongX = sz.x > sz.z;
+      const pm = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide * 0.4), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.8 }));
+      pm.position.copy(c);
+      if (alongX) { const s = c.z > 0 ? -1 : 1; pm.position.z += s * (sz.z / 2 + 0.004); pm.rotation.y = s > 0 ? 0 : Math.PI; }
+      else { const s = c.x > 0 ? -1 : 1; pm.position.x += s * (sz.x / 2 + 0.004); pm.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2; }
+      scene.add(pm); this.signMesh = pm;
+    }
     // static colliders (not doors / floor decals)
     this.root.updateMatrixWorld(true);
     this.boxes = boxesOf(this.root, m => {
@@ -105,9 +132,33 @@ export class Elevator {
     } else this.streak.intensity = moveTo(this.streak.intensity, 0, dt * 8);
     if (this.outerMat) setEmission(this.outerMat, 1, 0.32, 0.06, this.lampBlink ? (t % 0.6 < 0.3 ? 4 : 0.2) : 3);
     this.crt.set(this.screen);
+    this.led.set(this.floorText, this.streakOn ? this.streakDir : 0, t);
     this.shake = moveTo(this.shake, 0, dt * 0.6);
     this.hum.setVol(moveTo(this.hum.vol, this.streakOn ? 0.55 : 0.08, dt));
   }
+}
+
+// amber LED dot-matrix: 5x7 glyphs for R, B, digits, arrows
+const GLYPH = { R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], 1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'], 2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'], 4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], 5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], 7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'], 8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'], U: ['00100', '01110', '10101', '00100', '00100', '00100', '00100'], D: ['00100', '00100', '00100', '00100', '10101', '01110', '00100'] };
+function ledPanel() {
+  const W = 30, H = 12, S = 4, cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const ctx = cv.getContext('2d'); const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  let last = '';
+  return { tex, set(text, dir, t) {
+    const arrow = dir ? (dir > 0 ? 'D' : 'U') : '', blink = dir ? Math.floor(t * 3) % 2 : 1;
+    const key = text + arrow + blink; if (key === last) return; last = key;
+    ctx.fillStyle = '#100604'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const on = new Set();
+    const put = (g, x0) => { const gl = GLYPH[g]; if (!gl) return; gl.forEach((row, y) => [...row].forEach((c, x) => { if (c === '1') on.add((x0 + x) + ',' + (y + 2)); })); };
+    if (arrow && blink) put(arrow, 1);
+    const chars = String(text).slice(0, 3).split(''); let x = 30 - chars.length * 6 - 1; for (const c of chars) { put(c, x); x += 6; }
+    for (let y = 0; y < H; y++) for (let x2 = 0; x2 < W; x2++) { ctx.fillStyle = on.has(x2 + ',' + y) ? '#ffb020' : '#2a1206'; ctx.fillRect(x2 * S + 1, y * S + 1, S - 1, S - 1); }
+    tex.needsUpdate = true;
+  } };
 }
 
 // ------------------------------------------------------------------ slot machine
@@ -122,12 +173,12 @@ export class SlotMachine {
     this.root.traverse(o => { if (o.isMesh && /^Bulb/.test(o.name)) { o.material = o.material.clone(); this.bulbs.push(o.material); } });
     this.payline = instanced(this.root, 'Slot_PayLine')[0];
     this.spinning = false; this.bulbMode = 0; this.tickerText = '';
-    this.chips = [[], [], [], []];
-    this.chipAnchors = [0, 1, 2, 3].map(i => f('ChipAnchor' + i));
-    this.chipMats = [0, 1, 2, 3].map(i => { let m = null; this.root.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Slot_Bet' + i) m = o.material; }); return m || new THREE.MeshStandardMaterial({ color: 0xcc3333 }); });
+    this.chips = [[], [], [], [], []];
+    this.chipAnchors = [0, 1, 2, 3, 4].map(i => f('ChipAnchor' + i));
+    this.chipMats = [0, 1, 2, 3, 4].map(i => { let m = null; this.root.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Slot_Bet' + i) m = o.material; }); return m || new THREE.MeshStandardMaterial({ color: 0xcc3333 }); });
     // ticker text plane in front of the screen anchor
     const sa = f('ScreenAnchor');
-    this.ticker = textScreen(480, 56, { size: 22, fg: '#ff5a33', bg: '#140604', align: 'center', vcenter: true });
+    this.ticker = textScreen(576, 64, { size: 24, fg: '#ff5a33', bg: '#140604', align: 'center', vcenter: true });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.112), new THREE.MeshBasicMaterial({ map: this.ticker.tex, toneMapped: false }));
     const lp = this.root.worldToLocal(wpos(sa)); pl.position.copy(lp).add(V(0, 0, 0.03)); this.root.add(pl);
     pl.material.color.setScalar(2.2);
@@ -135,9 +186,9 @@ export class SlotMachine {
     this.spinLoop = Sfx.loop('reel_spin', 0, this.root, 15);
     this.boxes = boxesOf(this.root);
     addInteract(this.lever, V(0.4, 1.0, 0.4), { prompt: () => G.game.leverPrompt(), canUse: () => G.game.canPullLever(), use: () => G.game.pullLever(), offset: V(0, 0.35, 0) });
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const b = f('BetBtn' + i); if (!b) continue;
-      addInteract(b, V(0.26, 0.18, 0.22), { prompt: () => G.game.betPrompt(i), canUse: () => G.game.canBet(), use: () => G.game.bet(i) });
+      addInteract(b, V(0.2, 0.16, 0.22), { prompt: () => G.game.betPrompt(i), canUse: () => G.game.canBet(), use: () => G.game.bet(i) });
     }
   }
   spin(res, onDone) {
@@ -149,7 +200,7 @@ export class SlotMachine {
   }
   flashBulbs(t) { this.bulbMode = Math.max(this.bulbMode, t); }
   showChips(bets, chip) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const want = chip > 0 ? Math.min(10, Math.floor(bets[i] / Math.max(1, chip))) : 0;
       const a = this.chipAnchors[i]; if (!a) continue;
       while (this.chips[i].length < want) {
@@ -259,13 +310,117 @@ export class Manager {
   }
 }
 
-export function buildVending(parent, pos, rotY) {
-  const root = spawn('Vending', parent); root.position.copy(pos); root.rotation.y = rotY;
-  root.updateMatrixWorld(true);
-  for (let i = 0; i < 6; i++) {
-    const b = find(root, 'VBtn' + i); if (!b) continue;
-    addInteract(b, V(0.1, 0.1, 0.1), { prompt: () => G.game.buyPrompt(i), use: () => G.game.buy(i) });
+// ------------------------------------------------------------------ vending machine (shop with visible products)
+function canvasTex(w, h) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  return { cv, ctx: cv.getContext('2d'), tex };
+}
+export class Vending {
+  constructor(parent, pos, rotY) {
+    const root = this.root = spawn('Vending', parent); root.position.copy(pos); root.rotation.y = rotY;
+    root.updateMatrixWorld(true);
+    const f = n => find(root, n);
+    this.items = []; this.drops = [];
+    // the exported body is a solid block that hides the bays: swap it for a hollow shell around the window (collider stays)
+    const body = f('VBody'), inset = f('Inset');
+    if (body && body.isMesh) {
+      const m = body.material, sh = new THREE.Group(); root.add(sh);
+      const bx = (x0, y0, z0, x1, y1, z1, mm = m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mm); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = b.receiveShadow = true; sh.add(b); };
+      bx(-0.9, 0, -0.45, 0.9, 2.5, -0.38); bx(-0.9, 0, -0.38, -0.8, 2.5, 0.45); bx(0.7, 0, -0.38, 0.9, 2.5, 0.45);
+      bx(-0.8, 0, -0.38, 0.7, 0.62, 0.45); bx(-0.8, 2.32, -0.38, 0.7, 2.5, 0.45);
+      const back = new THREE.MeshStandardMaterial({ color: 0x1a1030, emissive: 0x2a0a40, emissiveIntensity: 0.6, roughness: 0.6 });
+      bx(-0.8, 0.62, -0.38, 0.7, 2.32, -0.36, back);
+      body.visible = false; if (inset) inset.visible = false;
+    }
+    root.traverse(o => { if (o.isMesh && o.material && o.material.name.startsWith('XV_Glass')) { o.material = o.material.clone(); o.material.opacity = 0.12; o.material.emissiveIntensity = 0.08; o.renderOrder = 2; } });
+    R.Shop.forEach((s, i) => {
+      const bay = f('Bay' + i), tag = f('Tag' + i); if (!bay) return;
+      const holder = new THREE.Group(); bay.add(holder);
+      const prod = spawnPart('Common', 'Prod_' + s.id, holder);
+      if (prod) {
+        // measure unparented (bay empties may carry a scale), then compensate the parent's world scale
+        holder.remove(prod); prod.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(prod), sz = b.getSize(V(0, 0, 0)); holder.add(prod);
+        holder.updateMatrixWorld(true); const ws = new THREE.Vector3(); holder.getWorldScale(ws);
+        const k = 0.34 / Math.max(sz.x, sz.y, sz.z, 0.01); prod.scale.setScalar(k / ws.x);
+        const cc = b.getCenter(V(0, 0, 0));
+        prod.position.set(-cc.x * k / ws.x, -b.min.y * k / ws.y, -cc.z * k / ws.z); prod.traverse(o => { if (o.isMesh) o.castShadow = false; });
+      }
+      // price tag
+      const ct = canvasTex(96, 32);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.39, 0.13), new THREE.MeshBasicMaterial({ map: ct.tex, toneMapped: false }));
+      (tag || bay).add(pl); pl.position.set(0, 0, 0.012);
+      if (!tag) pl.position.set(0, -0.06, 0.18);
+      const it = { s, i, bay, holder, prod, ct, key: '', spin: Math.random() * 6 };
+      this.items.push(it);
+      addInteract(bay, V(0.42, 0.4, 0.42), {
+        offset: V(0, 0.14, 0),
+        prompt: () => G.game.buyPrompt(i), sub: () => G.game.buySub(i),
+        use: () => { if (G.game.buy(i)) this.dispense(it); },
+      });
+    });
+    // neon sign
+    const sa = f('SignAnchor');
+    this.sign = canvasTex(256, 64);
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: this.sign.tex, toneMapped: false, transparent: true }));
+    (sa || root).add(sp); sp.position.z += 0.02; if (!sa) sp.position.set(0, 2.7, 0.5);
+    this.drawSign(1);
+    this.tray = f('Tray') || root;
+    const l1 = new THREE.PointLight(0xff3fb0, 4, 5, 1.5); l1.position.set(-0.4, 1.6, 1.0); root.add(l1);
+    const l2 = new THREE.PointLight(0x40e8ff, 4, 5, 1.5); l2.position.set(0.4, 1.0, 1.0); root.add(l2);
+    const l3 = new THREE.PointLight(0xfff0ff, 3, 2.2, 1.2); l3.position.set(0, 1.5, 0.35); root.add(l3);
+    this.lights = [l1, l2];
+    this.boxes = boxesOf(root, m => { for (let o = m; o; o = o.parent) if (/^Bay/.test(o.name)) return true; return false; });
+    this.buzz = Sfx.loop('neon', 0.15, root, 6);
   }
-  const l = new THREE.PointLight(0x80e6ff, 2.5, 5, 1.5); l.position.set(0, 1.3, 0.9); root.add(l);
-  return { root, boxes: boxesOf(root) };
+  drawSign(on) {
+    const { ctx, tex, cv } = this.sign; ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '24px Galmuri';
+    const glow = (txt, x, y, c) => { ctx.fillStyle = c; ctx.globalAlpha = 0.35 * on; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) ctx.fillText(txt, x + dx, y + dy); ctx.globalAlpha = on ? 1 : 0.25; ctx.fillText(txt, x, y); ctx.globalAlpha = 1; };
+    glow('정비반 매점', 128, 24, '#ff4fc0');
+    ctx.font = '12px Galmuri'; glow('24H · 현금만 · 환불 없음', 128, 50, '#50f0ff');
+    tex.needsUpdate = true;
+  }
+  drawTag(it) {
+    const s = it.s, own = G.run ? G.run.own[s.id] : 0, sold = own >= s.max;
+    const key = s.id + own + (G.run ? G.run.money >= s.price : 1);
+    if (key === it.key) return; it.key = key;
+    const { ctx, tex } = it.ct;
+    ctx.fillStyle = sold ? '#1a1a1a' : '#08060c'; ctx.fillRect(0, 0, 96, 32);
+    ctx.strokeStyle = sold ? '#444' : '#ff4fc0'; ctx.strokeRect(0.5, 0.5, 95, 31);
+    ctx.textBaseline = 'top'; ctx.textAlign = 'center'; ctx.font = '12px Galmuri';
+    ctx.fillStyle = sold ? '#777' : '#f0e8ff'; ctx.fillText(s.name, 48, 3);
+    ctx.fillStyle = sold ? '#666' : (G.run && G.run.money < s.price ? '#ff5050' : '#ffd040');
+    ctx.fillText(sold ? '보유' : '$' + s.price, 48, 17);
+    tex.needsUpdate = true;
+  }
+  dispense(it) {
+    const p = new THREE.Vector3(); it.bay.getWorldPosition(p);
+    Sfx.at('vend', p, 1); Sfx.at('clunk', p, 0.6);
+    const o = it.prod ? it.prod.clone(true) : null; if (!o) return;
+    const s = new THREE.Vector3(); it.prod.getWorldScale(s); o.scale.copy(s);
+    G.scene.add(o); o.position.copy(p).add(V(0, 0.1, 0));
+    const t = new THREE.Vector3(); this.tray.getWorldPosition(t);
+    this.drops.push({ o, from: o.position.clone(), to: t.add(V(0, 0.1, 0)), t: 0 });
+    G.fx.burst(p, 0xff60d0, 10, 1.5, 0.5, 0.05, 2, 0.15);
+  }
+  update(dt, t) {
+    for (const it of this.items) {
+      this.drawTag(it);
+      const sold = G.run && G.run.own[it.s.id] >= it.s.max;
+      it.holder.visible = !sold;
+      it.holder.rotation.y = Math.sin(t * 0.8 + it.spin) * 0.5;
+    }
+    this.drops = this.drops.filter(d => {
+      d.t += dt; const k = Math.min(1, d.t / 0.5);
+      d.o.position.lerpVectors(d.from, d.to, k); d.o.position.y = lerp(d.from.y, d.to.y, k * k);
+      d.o.rotation.x += dt * 8;
+      if (d.t > 1.4) { G.scene.remove(d.o); return false; }
+      return true;
+    });
+    const fl = Math.random() < 0.01 ? 0.2 : 1;
+    if (fl !== this._fl) { this._fl = fl; this.drawSign(fl); }
+    this.lights[0].intensity = 4 * fl; this.lights[1].intensity = 4 + Math.sin(t * 2) * 0.6;
+  }
 }

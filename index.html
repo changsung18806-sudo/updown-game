@@ -30,6 +30,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated
 .bar{height:8px;border:1px solid #000;background:#0009;margin-top:5px}
 .bar i{display:block;height:100%;background:var(--ink)}
 #hp i{background:var(--red)}
+#o2 i{background:#6cf0ff}#o2{display:none}#o2.low{animation:blink .4s steps(2) infinite}
+#bat{font-size:12px;color:#ccc}#bat.low{color:var(--red)}
+#noise{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border:2px solid #fff;border-radius:50%;opacity:0;transition:width .08s,height .08s,margin .08s}
+#psub{position:absolute;left:0;right:0;top:calc(50% + 48px);text-align:center;font-size:12px;color:#c8c0a8}
+#holdbar{top:calc(50% + 68px)!important}
 #slots{position:absolute;right:16px;bottom:16px;display:flex;gap:4px}
 #slots div{width:46px;height:46px;border:2px solid #000;background:#0008;font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;color:#ccc;outline:1px solid #5558}
 #slots div.on{outline:2px solid var(--amber);color:#fff}
@@ -93,12 +98,12 @@ body:not(.touch) .tch{display:none}
 <canvas id="c"></canvas>
 <div id="hud" class="hide">
   <div id="dmg"></div>
-  <div id="cross"></div>
+  <div id="noise"></div><div id="cross"></div>
   <div id="prompt" class="sh"></div>
-  <div id="holdbar"><i></i></div>
+  <div id="psub" class="sh"></div><div id="holdbar"><i></i></div>
   <div id="info" class="sh"></div>
   <div id="timer" class="sh"></div>
-  <div id="stats"><div class="bar" id="hp"><i></i></div><div class="bar" id="st"><i></i></div></div>
+  <div id="stats"><div id="bat" class="sh"></div><div class="bar" id="hp"><i></i></div><div class="bar" id="st"><i></i></div><div class="bar" id="o2"><i></i></div></div>
   <div id="carry" class="sh"></div>
   <div id="slots"></div>
   <div id="toasts" class="sh"></div>
@@ -109,33 +114,37 @@ body:not(.touch) .tch{display:none}
 <div id="center" class="sh"></div>
 <div id="menu" class="panel hide">
   <h1>UP&amp;DOWN<br>승강기 정비반</h1>
-  <div class="sub">브라우저판 · 혼자 하기</div>
+  <div class="sub">브라우저판 · 혼자 하기 · v4</div>
   <button id="bSolo">출근하기</button>
   <button id="bHelp">조작법</button>
   <div class="help kbd" id="helptxt">층을 내려가 물건을 엘리베이터에 싣고 옥상으로 돌아와 판다.
-옥상 슬롯머신 레버로 다음 층을 정한다. 3층마다 할당량 정산.
+슬롯 = 내려갈 층 · 몹 수 · 돈 배율. 3층마다 할당량.
+소리를 내면 눈먼 경비원이 샷건을 들고 온다. 웅크리면 조용하다.
 
-WASD 이동 · 마우스 시점 · Shift 달리기
-E 줍기/누르기 (길게 누르는 것도 있음)
-1~6, 휠 가방 칸 · G 내려놓기
-좌클릭 밀치기 · F 손전등 · Space 점프 · Ctrl 웅크리기
+WASD 이동 · 마우스 시점 · Shift 달리기 · Ctrl 웅크리기
+E 줍기/누르기 (금고는 길게) · G 내려놓기 · 1~6 가방
+좌클릭 렌치 휘두르기 · H 구급상자 · Space 점프
+F 손전등 (자판기에서 사야 함) · 물속: Space 위 / Ctrl 아래
 Esc 일시정지</div>
   <div class="help tch">층을 내려가 물건을 엘리베이터에 싣고 옥상으로 돌아와 판다.
-옥상 슬롯머신 레버로 다음 층을 정한다. 3층마다 할당량 정산.
+슬롯 = 내려갈 층 · 몹 수 · 돈 배율. 3층마다 할당량.
+소리를 내면 눈먼 경비원이 샷건을 들고 온다. 웅크리면 조용하다.
 
 왼쪽 화면 드래그: 이동 (끝까지 위로 밀면 달리기)
 오른쪽 화면 드래그: 시점
 E: 줍기/누르기 (버튼은 누르고 있기)
-가방: 다음 칸 · 버리기: 손에 든 것 내려놓기</div>
+공격: 렌치 휘두르기 · 치료: 구급상자
+가방: 다음 칸 · 버리기: 손에 든 것 내려놓기
+점프/숙이기: 물속에서 위/아래</div>
 </div>
 <div id="touch" class="hide">
   <div id="stickBase"><div id="stickKnob"></div></div>
   <div id="stickHint">← 여기를 드래그해서 이동</div>
   <div class="tb big" id="tE" data-k="KeyE">E<br>줍기</div>
   <div class="tb" id="tJump" data-k="Space">점프</div>
-  <div class="tb" id="tShove" data-k="Shove">밀치기</div>
+  <div class="tb" id="tShove" data-k="Shove">공격</div>
   <div class="tb" id="tSprint" data-k="Sprint">달리기</div>
-  <div id="tTop"><div class="tb sm" data-k="KeyF">손전등</div><div class="tb sm" data-k="KeyG">버리기</div><div class="tb sm" data-k="Next">가방</div><div class="tb sm" data-k="ControlLeft">숙이기</div><div class="tb sm" data-k="Escape">II</div></div>
+  <div id="tTop"><div class="tb sm" data-k="KeyF">손전등</div><div class="tb sm" data-k="KeyG">버리기</div><div class="tb sm" data-k="Next">가방</div><div class="tb sm" data-k="KeyH">치료</div><div class="tb sm" data-k="ControlLeft">숙이기</div><div class="tb sm" data-k="Escape">II</div></div>
 </div>
 <div id="rotate">휴대폰을 가로로 돌려 주세요</div>
 <div id="pause" class="panel">
