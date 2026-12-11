@@ -19,7 +19,7 @@ export const FloorsPerQuota = 3;
 export const FloorTime = 300;
 export const BetPayout = 4;
 export const BetChip = q => 20 * (q + 1);
-export const Quota = (i) => Quotas[Math.min(i, Quotas.length - 1)];
+export const Quota = (i) => i < Quotas.length ? Quotas[i] : Quotas[Quotas.length - 1] + (i - Quotas.length + 1) * 700;
 export const StartMoney = 60;
 export const Gravity = [20, 20, 20, 9, 8];
 
@@ -57,13 +57,13 @@ export const Loot = [
 ];
 export const LootKit = (theme, id) => ['tv', 'teddy', 'bottle', 'vase', 'phone', 'frame', 'cassette', 'safe', 'laptop', 'mug', 'trophy', 'briefcase', 'stapler', 'printer', 'goldbar',
   'duck', 'goggles', 'pearl', 'watch', 'tube', 'medal', 'statue', 'cell', 'plant', 'chip', 'helmet', 'meteor', 'food'].includes(id) ? 'Kit_' + Themes[theme] : (theme === 4 ? 'Kit_aero' : 'Ext_' + Themes[theme]);
-export const TagName = { fragile: '깨지기 쉬움', noisy: '소리 남', alarm: '경보', cursed: '저주', unknown: '감정 필요' };
+export const TagName = { fragile: '깨지기 쉬움', noisy: '소리 남', alarm: '경보', cursed: '저주', unknown: '감정 필요', order: '주문품 x3', story: '녹음' };
 export const LootCount = f => 10 + Math.min(6, f);
 export const MobBase = f => Math.min(6, 2 + Math.floor(f / 2));
 
 export function newRun() {
   return { money: StartMoney, quotaIdx: 0, quota: Quota(0), cycleEarned: 0, floorInCycle: 0, floorNum: 0, totalEarned: 0,
-    own: Object.fromEntries(Shop.map(s => [s.id, 0])), battery: 0, theme: -1, rate: 'normal', mult: 1, spun: false, bets: [0, 0, 0, 0, 0], deaths: 0, sold: 0 };
+    own: Object.fromEntries(Shop.map(s => [s.id, 0])), battery: 0, theme: -1, rate: 'normal', mult: 1, spun: false, bets: [0, 0, 0, 0, 0], deaths: 0, sold: 0, tapeNext: 0, tapes: 0, minMult: 0, b13: 0 };
 }
 // seeded rng (mulberry32)
 export function rng(seed) {

@@ -35,7 +35,7 @@ export function procTex(kind, c1, c2 = null, seed = 1) {
     const o = (y * n + x) * 4; d[o] = Math.min(255, col[0]); d[o + 1] = Math.min(255, col[1]); d[o + 2] = Math.min(255, col[2]); d[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
   cache.set(key, tex); return tex;
 }

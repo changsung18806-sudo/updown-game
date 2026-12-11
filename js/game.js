@@ -10,9 +10,10 @@ import { Level, Item } from './level.js';
 import { Player, mouse, hit } from './player.js';
 import { BoxWorld } from './boxworld.js';
 import { buildCasino } from './casino.js';
+import { Story } from './story.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const FOG = { house: [0x0d0a08, 0.05], office: [0x0a0c10, 0.042], pool: [0x07161a, 0.05], space: [0x05060c, 0.038], aero: [0x7cc4f0, 0.0045] };
+const FOG = { house: [0x1c140e, 0.05], office: [0x0e1622, 0.045], pool: [0x0a2028, 0.05], space: [0x0a0c18, 0.04], aero: [0x7cc4f0, 0.0045] };
 
 export class Game {
   constructor() {
@@ -29,6 +30,12 @@ export class Game {
     this.pool = []; for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 1.5); G.scene.add(l); this.pool.push(l); }
     this.menuCrew = null;
     G.player = new Player(G.scene, G.camera);
+    new Story();
+    // floating dust motes around the camera (catch the light, sell the haze)
+    { const N = G.touch ? 160 : 320, pos = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) pos[i] = (Math.random() - 0.5) * 12;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      this.motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff0d8, size: 0.018, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }));
+      this.motes.frustumCulled = false; G.scene.add(this.motes); }
     this.toMenu();
   }
   // ---------------------------------------------------------------- tiny scheduler (game time, cancelled on quit)
@@ -43,7 +50,7 @@ export class Game {
     this.token++; this.timers = [];
     G.phase = 'menu'; G.cinematic = false; G.riding = false; G.paused = false;
     this.clearWorld(); this.buildRoof();
-    G.run = R.newRun();
+    G.run = R.newRun(); G.story.reset();
     const E = G.elevator; E.setDoors(false); E.doorOpen = 0; E.needleFloor = 0; E.needleShown = 0; E.screen = '대기 중'; E.streakOn = false; E.shake = 0; E.floorText = '1F';
     G.player.arms.visible = false; G.player.flash.intensity = 0;
     G.camera.position.set(-0.95, 1.55, -1.0); G.camera.rotation.set(-4 * DEG, 20 * DEG + Math.PI, 0, 'YXZ');
@@ -57,7 +64,7 @@ export class Game {
   startGame() {
     document.getElementById('menu').classList.add('hide');
     if (this.menuCrew) { G.scene.remove(this.menuCrew); this.menuCrew = null; }
-    G.run = R.newRun();
+    G.run = R.newRun(); G.story.reset();
     const p = G.player; p.resetForRun(); p.arms.visible = true; p.flashOn = false; p.teleport(G.elevator.spawnPoint(2), 0); p.camH = 1.6;
     G.hud.show(true); if (G.touch) { showTouch(true); const fs = document.documentElement.requestFullscreen; if (fs) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
     G.phase = 'roof';
@@ -73,10 +80,11 @@ export class Game {
     await this.wait(0.5);
     Sfx.play('ding', 0.9); E.setDoors(true);
     if (first) {
-      await this.wait(1.4);
+      G.story.intro();
+      await this.wait(6.5);
       this.say('어서 와, 정비반. 슬롯 레버를 당겨. 오늘 내려갈 층, 손님 수, 돈 배율은 저 기계가 정한다.', 'grin');
       await this.wait(5.5);
-      this.say('손전등도 공짜가 아니야. 자판기에서 사. 아래는 어둡거든.', 'wink');
+      this.say('손전등도 공짜가 아니야. 자판기에서 사. 아래는 어둡거든. ...그리고 아래서 이상한 소리가 들려도 신경 쓰지 마.', 'wink');
     }
   }
   say(line, face) {
@@ -129,7 +137,7 @@ export class Game {
     else { this.ambient.color.set(0x0d0d10); this.ambient.intensity = 1; this.hemi.color.set(0x2a3040); this.hemi.groundColor.set(0x0a0806); this.hemi.intensity = 0.22; }
     this.worldBoxes = G.level.boxes; this.setBoxes();
   }
-  gravity() { return G.phase === 'floor' && G.level ? R.Gravity[G.level.theme] : 20; }
+  gravity() { return G.phase === 'floor' && G.level ? (G.story.gravity || R.Gravity[G.level.theme]) : 20; }
   inWater(p) { return G.phase === 'floor' && G.level && G.level.inWater(p); }
   inputAllowed() { return !G.paused && G.phase !== 'menu' && !G.cinematic && (!!document.pointerLockElement || !!G.test || !!G.noLock || !!G.touch); }
   groundUnder(p) {
@@ -162,6 +170,9 @@ export class Game {
     }
     if (!G.paused) {
       E.update(dt, t);
+      G.story.update(dt, t);
+      if (this.motes) { const a = this.motes.geometry.attributes.position, c = G.camera.position; for (let i = 0; i < a.count; i++) { let x = a.array[i * 3] + Math.sin(t * 0.3 + i) * dt * 0.05, y = a.array[i * 3 + 1] + dt * 0.03, z = a.array[i * 3 + 2];
+        x = ((x - c.x + 6) % 12 + 12) % 12 + c.x - 6; y = ((y - c.y + 6) % 12 + 12) % 12 + c.y - 6; z = ((z - c.z + 6) % 12 + 12) % 12 + c.z - 6; a.array[i * 3] = x; a.array[i * 3 + 1] = y; a.array[i * 3 + 2] = z; } a.needsUpdate = true; this.motes.visible = G.phase !== 'menu' && !(G.level && G.level.tname === 'aero'); }
       if (G.slot) G.slot.update(dt, t);
       if (G.vending) G.vending.update(dt, t);
       if (this.casino) this.casino.update(dt, t);
@@ -178,7 +189,7 @@ export class Game {
         for (const m of G.level.mobs) m.animate(dt, t);
         const near = G.level.nearestLamps(G.player.pos, this.pool.length);
         const alarmC = new THREE.Color(1, 0.15, 0.08);
-        this.pool.forEach((l, i) => { const lp = near[i]; if (!lp) { l.intensity = 0; return; } l.position.copy(lp.pos); l.color.copy(G.level.alarm > 0 && !lp.under ? alarmC : (lp.color || G.level.lampColor)); l.intensity = (lp.under ? 14 : 10) * (lp.f ?? 1); });
+        this.pool.forEach((l, i) => { const lp = near[i]; if (!lp) { l.intensity = 0; return; } l.position.copy(lp.pos); l.color.copy(G.level.alarm > 0 && !lp.under ? alarmC : (lp.color || G.level.lampColor)); l.intensity = (lp.under ? 12 : 6.5) * (lp.f ?? 1) * (lp.k ?? 1); });
       }
       if (this.roofLamp) this.roofLamp.intensity = 12 * (Math.random() < 0.004 ? 0.2 : 1);
       // underwater view
@@ -199,7 +210,8 @@ export class Game {
   updateHud() {
     const r = G.run, E = G.elevator; if (!r) return;
     const where = G.phase === 'roof' ? '1층 카지노' : (G.level ? 'B' + (r.floorNum + 1) + ' ' + R.ThemeNames[G.level.theme] : '');
-    G.hud.info(where + '\n소지금 $' + r.money + '\n할당량 $' + r.cycleEarned + ' / $' + r.quota + '  (' + (R.FloorsPerQuota - r.floorInCycle) + '층 남음)');
+    const ord = G.phase === 'floor' && G.story.orderName ? '\n주문: ' + G.story.orderName + ' x3' : '';
+    G.hud.info(where + '\n소지금 $' + r.money + '\n할당량 $' + r.cycleEarned + ' / $' + r.quota + '  (' + (R.FloorsPerQuota - r.floorInCycle) + '층 남음)' + ord + '\n녹음테이프 ' + (r.tapes || 0) + '/12');
     if (G.phase === 'floor' && !G.riding) {
       const s = Math.ceil(this.floorTime);
       G.hud.timer(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), this.floorTime < 30);
@@ -207,7 +219,8 @@ export class Game {
       E.lampBlink = this.floorTime < 30;
     } else { G.hud.timer('', false); E.lampBlink = false; }
     let scr;
-    if (G.riding) scr = '운행 중\n' + this.rideLabel;
+    if (G.story.crt) scr = G.story.crt;
+    else if (G.riding) scr = '운행 중\n' + this.rideLabel;
     else if (G.phase === 'roof') scr = r.spun ? '목적지\n' + R.ThemeShort[r.theme] + '\n몹 ' + R.RateName(r.rate) + ' x' + r.mult : '목적지 미정\n레버를 당겨라';
     else if (G.phase === 'floor') scr = '남은 시간\n' + Math.floor(Math.ceil(this.floorTime) / 60) + ':' + String(Math.ceil(this.floorTime) % 60).padStart(2, '0') + '\n버튼 길게: 귀환';
     else scr = E.screen.split('\n\n')[0];
@@ -244,7 +257,7 @@ export class Game {
   buyPrompt(i) {
     const s = R.Shop[i], n = G.run.own[s.id];
     if (n >= s.max) return s.name + ' (이미 있음)';
-    return '[E] ' + s.name + ' 사기  $' + s.price + (n && s.max > 1 ? '  (보유 ' + n + ')' : '');
+    return '[E] ' + s.name + ' 사기  $' + G.story.price(s) + (G.story.sale < 1 ? ' (반값!)' : '') + (n && s.max > 1 ? '  (보유 ' + n + ')' : '');
   }
   buySub(i) { const s = R.Shop[i]; return s.desc + (s.id === 'battery' && G.run.own.flashlight ? '  ·  현재 ' + Math.round(G.run.battery) + '%' : ''); }
   buy(i) {
@@ -253,8 +266,9 @@ export class Game {
     if (r.own[s.id] >= s.max) { Sfx.play('buzz', 0.3); return false; }
     if (s.id === 'battery' && !r.own.flashlight) { G.hud.toast('손전등부터 사야 한다'); Sfx.play('buzz', 0.4); return false; }
     if (s.id === 'battery' && r.battery >= 99) { G.hud.toast('배터리가 이미 가득하다'); Sfx.play('buzz', 0.3); return false; }
-    if (r.money < s.price) { G.hud.toast('돈이 부족하다 ($' + s.price + ')'); Sfx.play('buzz', 0.4); return false; }
-    r.money -= s.price;
+    const price = G.story.price(s);
+    if (r.money < price) { G.hud.toast('돈이 부족하다 ($' + price + ')'); Sfx.play('buzz', 0.4); return false; }
+    r.money -= price;
     if (s.id === 'battery') r.battery = 100; else r.own[s.id]++;
     if (s.id === 'flashlight') r.battery = 100;
     if (s.id === 'vest') G.player.hp = G.player.maxHp;
@@ -271,6 +285,7 @@ export class Game {
   spinResult(res) {
     const r = G.run;
     r.theme = R.Reel0[res[0]]; r.rate = R.Reel1[res[1]]; r.mult = R.Reel2[res[2]]; r.spun = true;
+    if (r.minMult) { r.mult = Math.max(r.mult, r.minMult); r.minMult = 0; }
     const win = r.bets[r.theme] * R.BetPayout;
     let lost = 0; for (let i = 0; i < 5; i++) if (i !== r.theme) lost += r.bets[i];
     if (win > 0) { r.money += win; G.hud.toast('베팅 적중! +$' + win); Sfx.at('cash', V(0, 1.2, 7.5), 1); G.retro.flash(0xffe070, 0.3); }
@@ -285,6 +300,7 @@ export class Game {
   // ---------------------------------------------------------------- items
   pickup(it) {
     if (it.holder >= 0 || it.gone || it.hidden) return;
+    if (G.story.onPickup(it)) return;
     it.holder = 0; G.player.addItem(it); it.hold(G.player.hand, false);
     if (it.tags.has('alarm') && !it.alarmed && G.level) {
       it.alarmed = true; G.level.alarm = 20; Sfx.play('siren', 0.8); Sfx.play('alarm', 0.6);
@@ -341,6 +357,7 @@ export class Game {
     if (G.phase === 'roof') {
       if (!G.run.spun) { G.elevator.pressButton(); this.say('레버부터 당겨. 목적지 없이 내려가면 나도 책임 못 져.', 'angry'); return; }
       if (G.slot && G.slot.spinning) return;
+      if (this.busy) { G.hud.toast('정산이 끝나야 출발할 수 있다'); Sfx.play('buzz', 0.3); return; }
       this.startRide(true, null);
     } else if (G.phase === 'floor') this.startRide(false, null);
   }
@@ -367,7 +384,11 @@ export class Game {
     E.streakOn = true; E.streakDir = down ? 1 : -1;
     const travel = 5.5, fromF = down ? 0 : floorNum + 1, toF = down ? floorNum + 1 : 0;
     let swapped = false, nextRattle = 0;
-    await this.frames(travel, (t, dt) => {
+    const ev = G.story.rideEvent(down, floorNum); let evDone = !ev;
+    const tok = this.token;
+    for (let t = 0; t < travel;) {
+      const dt = await this.frame(); if (tok !== this.token) throw 'cancel';
+      t = Math.min(travel, t + dt);
       const k = t / travel, s = k * k * (3 - 2 * k);
       const cur = lerp(fromF, toF, s);
       E.needleFloor = cur;
@@ -375,8 +396,9 @@ export class Game {
       E.shake = Math.max(E.shake, 0.18 + 0.08 * Math.sin(t * 9));
       if (t >= nextRattle) { nextRattle += 1.1; Sfx.play('rattle', 0.5, rand(0.9, 1.1)); E.shake = 0.5; }
       if (Math.random() < dt * 0.8) E.flicker = 0.25;
+      if (!evDone && t > 1.3) { evDone = true; await G.story.runRideEvent(ev, down, floorNum); E.streakOn = true; E.streakDir = down ? 1 : -1; }
       if (!swapped && t > 2.2) { swapped = true; this.swapWorld(down, seed, theme, rate, mult, floorNum, baseId); }
-    });
+    }
     E.streakOn = false; E.needleFloor = toF;
     Sfx.play('brake', 0.9); G.shake(0.6);
     await this.wait(0.6);
@@ -385,7 +407,8 @@ export class Game {
     if (down) {
       this.floorTime = R.FloorTime;
       G.hud.title('B' + (floorNum + 1) + '  ' + R.ThemeNames[theme], R.ThemeConcept[theme] + '\n몹 ' + R.RateName(rate) + '  ·  돈 x' + mult, 5);
-    }
+      G.story.onFloorStart();
+    } else G.story.orderName = '';
     E.setDoors(true);
     if (down) G.fx.dust(V(0, 0.3, 2.2));
     if (down && G.level && G.level.flooded) this.run(() => this.floodLift());
@@ -428,12 +451,13 @@ export class Game {
     await this.wait(0.2);
     const r = G.run, p = G.player, E = G.elevator;
     if (p.dead) { p.revive(E.spawnPoint(0), 0); G.retro.flash(0xffffff, 0.6); G.hud.toast('부활했다. 회사 복지다.'); }
-    let value = 0, count = 0; const unknown = [];
+    let value = 0, count = 0, orders = 0; const unknown = [];
     for (const it of [...G.items.values()]) {
       const inHand = it.holder === 0; const pos = inHand ? p.pos : it.obj.position;
       if (E.inside(pos) && it.holder < 1000) {
         if (it.tags.has('unknown')) unknown.push(it);
-        value += it.value; count++; p.removeItem(it); it.remove();
+        if (it.tags.has('order')) orders++;
+        value += G.story.saleValue(it); count++; p.removeItem(it); it.remove();
       }
     }
     if (unknown.length) {
@@ -443,13 +467,16 @@ export class Game {
     }
     r.floorNum++; r.floorInCycle++;
     r.money += value; r.cycleEarned += value; r.totalEarned += value; r.sold += count; r.spun = false;
-    if (value > 0) { Sfx.play('cash', 1); G.hud.title('판매 +$' + value, count + '개 회수  ·  할당량 $' + r.cycleEarned + ' / $' + r.quota, 4); }
+    if (value > 0) { Sfx.play('cash', 1); G.hud.title('판매 +$' + value, count + '개 회수' + (orders ? '  ·  주문품 ' + orders + '개 x3' : '') + '  ·  할당량 $' + r.cycleEarned + ' / $' + r.quota, 4); }
     else G.hud.title('빈손', '아무것도 못 가져왔다', 3);
     await this.wait(2.2);
     if (value === 0) this.say('빈손이야? 내가 엘리베이터 전기세를 얼마나 내는지 알아?', 'angry');
     else if (value < 100) this.say('$' + value + '... 고물상은 좋아하겠네.', 'idle');
     else this.say('$' + value + '. 나쁘지 않아. 계속 내려가.', 'wink');
-    if (r.floorInCycle >= R.FloorsPerQuota) { await this.wait(4); await this.settle(); }
+    if (r.floorInCycle >= R.FloorsPerQuota) {
+      this.busy = true;
+      try { await G.story.onRoofReturn(value); await this.wait(1); await this.settle(); } finally { this.busy = false; }
+    } else this.run(() => G.story.onRoofReturn(value));
   }
   async settle() {
     const r = G.run;
@@ -465,7 +492,6 @@ export class Game {
     if (r.cycleEarned >= r.quota) {
       const bonus = 30 + Math.floor((r.cycleEarned - r.quota) / 6);
       r.quotaIdx++;
-      if (r.quotaIdx >= R.Quotas.length) { await this.winScene(); return; }
       r.money += bonus; r.quota = R.Quota(r.quotaIdx); r.cycleEarned = 0; r.floorInCycle = 0;
       G.hud.title('할당량 달성', '보너스 +$' + bonus + '  ·  다음 할당량 $' + r.quota, 4.5);
       Sfx.play('ding_win', 1);
@@ -494,19 +520,19 @@ export class Game {
   }
   async winScene() {
     G.cinematic = true; G.phase = 'end';
-    this.say('축하해. 승진이다. 이제 네가 이 기계를 돌리는 쪽이야.', 'wink');
-    G.hud.title('승진!', '할당량 ' + R.Quotas.length + '회 연속 달성', 8);
+    this.say('서명 완료. 축하해, 새 지배인. 이제 네가 이 기계를 돌리는 쪽이야. ...나는 드디어 쉰다.', 'wink');
+    G.hud.title('승진 엔딩', '너는 계약서에 서명했다. 머리가 조금 네모나진 것 같다.', 8);
     Sfx.play('jackpot', 1);
     if (G.slot) G.slot.flashBulbs(10);
     for (let i = 0; i < 12; i++) { G.fx.firework(V(rand(-15, 15), rand(12, 22), rand(8, 30))); Sfx.play('firework', 0.6, rand(0.8, 1.2)); await this.wait(0.6); }
     await this.wait(1);
     await this.frames(1.5, t => { G.retro.fade = t / 1.5; });
-    this.summary('승진 통지서', '#ffd959');
+    this.summary('승진 엔딩: 새 지배인', '#ffd959');
   }
   summary(head, color) {
     const r = G.run;
     G.hud.show(false); showTouch(false);
-    G.hud.center(head + '\n\n내려간 층 ' + r.floorNum + '  ·  총 판매 $' + r.totalEarned + '\n회수한 물건 ' + r.sold + '개  ·  사망 ' + r.deaths + '회\n\n' + (G.touch ? '(탭하면 메뉴로)' : '(클릭하면 메뉴로)'), 9999, color, true);
+    G.hud.center(head + '\n\n내려간 층 ' + r.floorNum + '  ·  총 판매 $' + r.totalEarned + '\n회수한 물건 ' + r.sold + '개  ·  사망 ' + r.deaths + '회\n녹음테이프 ' + (r.tapes || 0) + '/12\n\n' + (G.touch ? '(탭하면 메뉴로)' : '(클릭하면 메뉴로)'), 9999, color, true);
     if (document.pointerLockElement) document.exitPointerLock();
     this.run(async () => {
       await this.wait(1.5);

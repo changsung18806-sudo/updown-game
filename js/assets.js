@@ -43,7 +43,7 @@ function toGLB(j) {
 
 const SMOOTH = new Set(['Crew', 'CrewArms', 'Manager', 'Mob_boss', 'Mob_drone', 'Mob_jelly', 'Mob_hunter', 'Mob_fish', 'Mob_vacuum']);
 function fixMat(m, smooth) {
-  for (const k of ['map', 'emissiveMap']) if (m[k]) { m[k].magFilter = THREE.NearestFilter; m[k].minFilter = THREE.NearestFilter; m[k].generateMipmaps = false; m[k].needsUpdate = true; }
+  for (const k of ['map', 'emissiveMap']) if (m[k]) { m[k].magFilter = THREE.LinearFilter; m[k].minFilter = THREE.LinearMipmapLinearFilter; m[k].generateMipmaps = true; m[k].anisotropy = 4; m[k].needsUpdate = true; }
   m.flatShading = !smooth;
   if (smooth && m.map) m.roughness = Math.max(0.55, m.roughness);
   if (m.transparent || m.opacity < 1) { m.transparent = true; m.depthWrite = false; }

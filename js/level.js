@@ -10,6 +10,7 @@ import { build } from './build.js';
 import { buildAero } from './aero.js';
 import { themeMats } from './mats.js';
 import { addInteract } from './world.js';
+import { urbanize } from './urban.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const WATER_Y = 2.4;
@@ -104,6 +105,7 @@ export class Level {
     this.nodes = this.b.nodes;
     this.dress();
     this.placeLamps();
+    try { this.urban = urbanize(this); } catch (e) { console.error(e); }
   }
   dress() {
     const rnd = this.rng, tbl = DRESS[this.tname]; const total = tbl.reduce((s, t) => s + t[2], 0);
@@ -167,7 +169,7 @@ export class Level {
   }
   placeLamps() {
     const rnd = this.rng, lamp = 'Kit_' + this.tname;
-    const col = { house: 0xffc780, office: 0xd9ebff, pool: 0xbfffef, space: 0xb3d9ff }[this.tname];
+    const col = { house: 0xffa860, office: 0xc8e4ff, pool: 0x9ff8ff, space: 0xa8c8ff }[this.tname];
     this.lampColor = new THREE.Color(col);
     for (const r of this.lay.rooms) {
       if (!r.cells.length || r.dead) continue;
@@ -357,6 +359,7 @@ export class Level {
   }
   dispose() {
     if (this.amb) this.amb.stop();
+    if (this.urban) this.urban.dispose();
     for (const m of this.mobs) m.dispose();
     if (this.liftWaterMesh) G.scene.remove(this.liftWaterMesh);
     G.scene.remove(this.root);

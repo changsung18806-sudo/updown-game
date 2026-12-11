@@ -19,7 +19,7 @@ G.scene = new THREE.Scene();
 G.camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.03, 160); G.camera.rotation.order = 'YXZ';
 G.scene.add(G.camera);
 G.retro = new Retro(renderer);
-if (TOUCH) G.retro.height = 360;
+if (TOUCH) { G.retro.height = 480; G.retro.rt.samples = 2; }
 G.hud = new Hud(); G.hud.onBlip = () => Sfx.play('blip', 0.12, 1 + Math.random() * 0.2);
 function resize() {
   const w = innerWidth, h = innerHeight;
